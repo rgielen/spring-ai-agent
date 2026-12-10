@@ -22,6 +22,7 @@
 		<module>spring-ai-agent</module>
 		<module>spring-ai-agent-session</module>
 		<module>spring-ai-agent-checkpoint</module>
+		<module>spring-ai-agent-checkpoint-jdbc</module>
 		<module>spring-ai-agent-a2a-test-support</module>
 		<module>spring-ai-agent-a2a-client</module>
 		<module>spring-ai-agent-a2a-server</module>
