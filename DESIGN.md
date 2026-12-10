@@ -446,7 +446,8 @@ They must be thread-safe, since they run concurrently within [parallel branches]
 
 ## Durability and human in the loop
 
-- **`CheckpointFeature`** saves a checkpoint after each node and each turn progress, with an `InMemoryCheckpointStore` or a `FileCheckpointStore`.
+- **`CheckpointFeature`** saves a checkpoint after each node and each turn progress, with an `InMemoryCheckpointStore`, a `FileCheckpointStore` or a `JdbcCheckpointStore`.
+  A `ResumeStateSerializer` given to a durable store can encrypt the snapshots, which hold the conversation.
   Running the same `RunIdentification` again after a crash resumes after the last completed step, inside subgraphs and subagents included.
   The checkpoints of a run are deleted once it completes.
   An interrupted run resumes from its last checkpoint, executing again the step that interrupted it, so it can only be resumed if a graph node or a tool round completed before the interruption.

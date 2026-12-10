@@ -106,6 +106,19 @@ class FileCheckpointStoreTests {
 		assertThat(filesIn(dir)).hasSize(1);
 	}
 
+	@Test
+	void usesTheGivenSerializer(@TempDir Path dir) throws IOException {
+		ResumeStateSerializer reversing = new ReversingSerializer();
+		RunIdentification runId = RunIdentification.random();
+
+		new FileCheckpointStore(dir.toFile(), reversing).save(runId, snapshot("step"));
+
+		assertThat(Files.readString(filesIn(dir).get(0))).doesNotContain("step");
+		assertThat(new FileCheckpointStore(dir.toFile(), reversing).getLatestSnapshot(runId))
+			.extracting(ResumeState::getName)
+			.isEqualTo("step");
+	}
+
 	private static ResumeState snapshot(String name) {
 		return ResumeState.forLeaf(name, List.of(), Map.of(), null);
 	}
@@ -114,6 +127,33 @@ class FileCheckpointStoreTests {
 		try (Stream<Path> files = Files.list(dir)) {
 			return files.toList();
 		}
+	}
+
+	/**
+	 * Stands for an encrypting serializer: the stored bytes are not the JSON.
+	 */
+	private static final class ReversingSerializer implements ResumeStateSerializer {
+
+		private final JsonResumeStateSerializer json = new JsonResumeStateSerializer();
+
+		@Override
+		public byte[] serialize(RunIdentification runId, ResumeState snapshot) {
+			return reverse(this.json.serialize(runId, snapshot));
+		}
+
+		@Override
+		public ResumeState deserialize(RunIdentification runId, byte[] serialized) {
+			return this.json.deserialize(runId, reverse(serialized));
+		}
+
+		private static byte[] reverse(byte[] bytes) {
+			byte[] reversed = new byte[bytes.length];
+			for (int i = 0; i < bytes.length; i++) {
+				reversed[i] = bytes[bytes.length - 1 - i];
+			}
+			return reversed;
+		}
+
 	}
 
 }
