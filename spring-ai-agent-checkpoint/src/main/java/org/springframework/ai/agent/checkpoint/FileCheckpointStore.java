@@ -32,10 +32,10 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 import org.jspecify.annotations.Nullable;
-import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.ai.agent.ResumeState;
 import org.springframework.ai.agent.RunIdentification;
+import org.springframework.util.Assert;
 
 /**
  * File-based {@link CheckpointStore} storing the latest {@link ResumeState} snapshot of
@@ -60,7 +60,7 @@ public class FileCheckpointStore implements CheckpointStore {
 
 	private final Path checkpointDir;
 
-	private final JsonMapper jsonMapper = JsonMapper.builder().build();
+	private final ResumeStateSerializer serializer;
 
 	/**
 	 * Create a checkpoint store keeping its files in the given directory, created if
@@ -68,7 +68,18 @@ public class FileCheckpointStore implements CheckpointStore {
 	 * @throws UncheckedIOException if the directory cannot be created
 	 */
 	public FileCheckpointStore(File checkpointDir) {
+		this(checkpointDir, new JsonResumeStateSerializer());
+	}
+
+	/**
+	 * Create a checkpoint store keeping its files in the given directory, created if
+	 * needed, with the given serializer, for example one that encrypts the snapshots.
+	 * @throws UncheckedIOException if the directory cannot be created
+	 */
+	public FileCheckpointStore(File checkpointDir, ResumeStateSerializer serializer) {
+		Assert.notNull(serializer, "serializer must not be null");
 		this.checkpointDir = checkpointDir.toPath();
+		this.serializer = serializer;
 		try {
 			Files.createDirectories(this.checkpointDir);
 		}
@@ -80,7 +91,7 @@ public class FileCheckpointStore implements CheckpointStore {
 	@Override
 	public void save(RunIdentification runId, ResumeState snapshot) {
 		Path file = fileForRunId(runId);
-		byte[] json = this.jsonMapper.writerFor(ResumeState.class).writeValueAsBytes(snapshot);
+		byte[] json = this.serializer.serialize(runId, snapshot);
 		try {
 			Path temp = Files.createTempFile(this.checkpointDir, file.getFileName().toString(), ".tmp");
 			try {
@@ -105,7 +116,12 @@ public class FileCheckpointStore implements CheckpointStore {
 		if (!Files.exists(file)) {
 			return null;
 		}
-		return this.jsonMapper.readValue(file.toFile(), ResumeState.class);
+		try {
+			return this.serializer.deserialize(runId, Files.readAllBytes(file));
+		}
+		catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
 	}
 
 	@Override
